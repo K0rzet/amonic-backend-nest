@@ -1,73 +1,29 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="200" alt="Nest Logo" /></a>
-</p>
+# AMONIC Airlines · API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Учебный API для поиска рейсов и создания брони. Сервис принимает выбранный маршрут и список пассажиров, находит соответствующие рейсы в расписании и выдаёт один номер брони для созданных билетов. [Репозиторий клиента](https://github.com/K0rzet/amonic-frontend).
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://coveralls.io/github/nestjs/nest?branch=master" target="_blank"><img src="https://coveralls.io/repos/github/nestjs/nest/badge.svg?branch=master#9" alt="Coverage" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Даты сегментов
 
-## Description
+Запрос `POST /api/bookings/confirm-payment` содержит список `segments`: для каждого рейса задаются `flightNumber` и календарный день `YYYY-MM-DD`. Пример двух сегментов для тестируемого контракта:
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Installation
-
-```bash
-$ pnpm install
+```json
+[
+  { "flightNumber": "100", "date": "2030-04-04" },
+  { "flightNumber": "101", "date": "2030-04-05" }
+]
 ```
 
-## Running the app
+Каждый сегмент проверяется до записи билетов; для двух пассажиров ожидаются четыре билета под одним номером. Старый запрос допустим только для одного рейса. Запрос туда и обратно с одной датой возвращает ошибку, а не молча ищет обратный рейс на день вылета.
 
-```bash
-# development
-$ pnpm run start
+## Сборка и регрессия
 
-# watch mode
-$ pnpm run start:dev
+Для установки проекта используйте Node.js 20 и Yarn Classic. PostgreSQL нужен для настоящего сервера и отдельных интеграционных проверок. Используйте отдельную БД с вымышленными рейсами и передавайте `DATABASE_URL` через окружение. Не подключайте существующую рабочую базу и не используйте рабочие выгрузки.
 
-# production mode
-$ pnpm run start:prod
+```sh
+yarn install --frozen-lockfile
+yarn prisma generate
+yarn build
+yarn test --runInBand booking.service.spec.ts
 ```
 
-## Test
-
-```bash
-# unit tests
-$ pnpm run test
-
-# e2e tests
-$ pnpm run test:e2e
-
-# test coverage
-$ pnpm run test:cov
-```
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://kamilmysliwiec.com)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](LICENSE).
+Целевая [регрессия](src/booking/booking.service.spec.ts) имитирует слой БД. Она проверяет номера рейсов, даты, число билетов и отсутствие записи при неверном сегменте. Реальная проверка через клиент требует тестового сервера, данных и учётной записи.
