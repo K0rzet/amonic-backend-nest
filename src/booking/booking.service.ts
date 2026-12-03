@@ -1,6 +1,7 @@
 import { PrismaService } from '@/prisma.service'
 import { UserService } from '@/user/user.service'
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common'
+import { BookingRequest, parseBookingSegments } from './booking-request'
 
 @Injectable()
 export class BookingService {
@@ -46,30 +47,34 @@ export class BookingService {
 		}))
 	}
 
-	async confirmPayment(bookingData: {
-		passengers: Array<{
-			firstname: string
-			lastname: string
-			email: string
-			phone: string
-			passportnumber: string
-			passportcountry: string
-			cabintypeid: number
-			flightNumbers: string
-			date: string
-		}>
-		paymentMethod: 'credit_card' | 'cash' | 'voucher'
-	}) {
-		const bookingReference = await this.generateUniqueBookingReference()
+	async confirmPayment(bookingData: BookingRequest) {
+		const { passengers, segments } = bookingData ?? {}
+		if (!Array.isArray(passengers) || passengers.length === 0) {
+			throw new BadRequestException('No passengers provided for booking.')
+		}
 
+		const sharedSegments = segments === undefined ? undefined : parseBookingSegments(segments)
+		const itineraries = passengers.map(passenger => {
+			if (sharedSegments) return { passenger, segments: sharedSegments }
+
+			const flightNumbers = typeof passenger?.flightNumbers === 'string'
+				? passenger.flightNumbers.split('-')
+				: undefined
+			if (flightNumbers?.length !== 1 || typeof passenger.date !== 'string') {
+				throw new BadRequestException('Return bookings require an explicit date for each segment. Please refresh the booking page.')
+			}
+			const legacyDate = passenger.date.slice(0, 10)
+			return { passenger, segments: parseBookingSegments([{ flightNumber: flightNumbers[0], date: legacyDate }]) }
+		})
+		const bookingReference = await this.generateUniqueBookingReference()
 		const tickets = []
 
-		for (const passenger of bookingData.passengers) {
-			const flightNumbers = passenger.flightNumbers.split('-')
-			for (const flightNumber of flightNumbers) {
-				const schedule = await this.getScheduleByFlightNumberAndDate(flightNumber, passenger.date)
+		for (const itinerary of itineraries) {
+			const { passenger, segments } = itinerary
+			for (const { flightNumber, date } of segments) {
+				const schedule = await this.getScheduleByFlightNumberAndDate(flightNumber, date)
 				if (!schedule) {
-					throw new NotFoundException(`Schedule not found for flight ${flightNumber} on ${passenger.date}`)
+					throw new NotFoundException(`Schedule not found for flight ${flightNumber} on ${date}`)
 				}
 
 				tickets.push({
@@ -105,7 +110,7 @@ export class BookingService {
 		return await this.prisma.schedules.findFirst({
 			where: {
 				flightnumber: flightNumber,
-				date: new Date(date)
+				date: new Date(`${date}T00:00:00.000Z`)
 			}
 		})
 	}
