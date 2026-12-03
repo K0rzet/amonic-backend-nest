@@ -7,6 +7,7 @@ import {
 	Post
 } from '@nestjs/common'
 import { BookingService } from './booking.service'
+import type { BookingRequest } from './booking-request'
 import { Auth } from '@/auth/decorators/auth.decorator'
 
 @Controller('bookings')
@@ -29,28 +30,7 @@ export class BookingController {
 
 	@Post('confirm-payment')
 	@Auth(['User', 'Administrator'])
-	async confirmPayment(
-		@Body()
-		paymentData: {
-			passengers: Array<{
-				firstname: string
-				lastname: string
-				email: string
-				phone: string
-				passportnumber: string
-				passportcountry: string
-				cabintypeid: number
-				flightNumbers: string // формат: "номер1-номер2-номер3"
-				date: string // формат: "YYYY-MM-DD"
-			}>
-			paymentMethod: 'credit_card' | 'cash' | 'voucher'
-		},
-	) {
-		if (!paymentData.passengers || paymentData.passengers.length === 0) {
-			throw new NotFoundException('No passengers provided for booking.')
-		}
-		const result = await this.bookingService.confirmPayment(paymentData)
-
-		return result
+	async confirmPayment(@Body() paymentData: BookingRequest) {
+		return this.bookingService.confirmPayment(paymentData)
 	}
 }
